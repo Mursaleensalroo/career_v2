@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Mursaleen — Career Quest</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet" />
+<style>
+  :root{ --ink:#0b0d1c; }
+  *{ margin:0; padding:0; box-sizing:border-box; }
+  html,body{ height:100%; background:var(--ink); }
+  body{ display:flex; align-items:center; justify-content:center; min-height:100vh; }
+  .stage{
+    position:relative;
+    width:min(92vw, 760px);
+    aspect-ratio: 1 / 1.18;
+    background:#0b0d1c;
+    border:4px solid #f4ead2;
+    box-shadow:0 0 0 4px #0b0d1c, 0 0 0 8px #2a2440, 0 20px 60px rgba(0,0,0,.6);
+    border-radius:4px;
+    overflow:hidden;
+    cursor:pointer;
+  }
+  canvas{ position:absolute; inset:0; width:100%; height:100%; display:block; image-rendering:pixelated; image-rendering:crisp-edges; }
+  .sig{
+    position:absolute; left:10px; bottom:8px; z-index:2;
+    font-family:'Press Start 2P',monospace; font-size:8px; color:#f4ead2; opacity:.55; letter-spacing:1px;
+    pointer-events:none;
+  }
+</style>
+</head>
+<body>
+  <div class="stage" id="stage" aria-label="An 8-bit chess knight travels a tour through Mursaleen's career: Kashmir, Root2Fruit, a year of upskilling, Byju's, PhysicsWallah and Delhivery.">
+    <canvas id="c"></canvas>
+    <div class="sig">MURSALEEN</div>
+  </div>
+<script>
+(function(){
+  const stage=document.getElementById('stage'), cv=document.getElementById('c'), ctx=cv.getContext('2d');
+  const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  const acc=["#6fb7ff","#5fd6a0","#b69cff","#ffc24b","#5aa9ff","#ff8a5c","#ffe6a8"];
+  const CAP=["KASHMIR","ROOT2FRUIT - OPS","LEVEL UP  '21","BYJU'S - CENTRE HEAD","PHYSICSWALLAH - JAMMU","DELHIVERY - BUILDING","NEXT MOVE..."];
+  const M=[[3,0],[5,1],[2,2],[4,6],[1,1],[5,3],[3,4]];
+
+  function kpath(a,b){ if(a[0]===b[0]&&a[1]===b[1])return[a];
+    const mv=[[1,2],[2,1],[-1,2],[-2,1],[1,-2],[2,-1],[-1,-2],[-2,-1]];
+    const key=p=>p[0]+","+p[1],prev={},seen=new Set([key(a)]),q=[a];
+    while(q.length){const cur=q.shift();
+      for(const m of mv){const nc=[cur[0]+m[0],cur[1]+m[1]];
+        if(nc[0]<0||nc[0]>7||nc[1]<0||nc[1]>7)continue; const k=key(nc); if(seen.has(k))continue;
+        seen.add(k); prev[k]=cur;
+        if(nc[0]===b[0]&&nc[1]===b[1]){const path=[];let t=nc;while(t){path.unshift(t);t=prev[key(t)];}return path;}
+        q.push(nc);}}
+    return [a,b];
+  }
+  const SEG=[null]; for(let k=1;k<M.length;k++)SEG.push(kpath(M[k-1],M[k]));
+  const mcell={}; M.forEach((m,i)=>mcell[m[0]+","+m[1]]=i);
+
+  const KN=["....oooo....","...obbbboo..","..obbbbbbbo.",".obbbbbbbbbo",".obmbbbbbbbo","oobmbbbbbbbo","obmmobbbbbbo",".ommbbbbbbbo","..oobbbbbbo.","...obbbbbbo.","..obbbbbbbbo",".oobbbbbbbbo",".oooooooooo."];
+  const SP={
+    pawn:["..ooo..",".o***o.",".o***o.","..ooo..",".o***o.","o*****o","o*****o","ooooooo"],
+    rook:["o.o.o.o","ooooooo",".o***o.",".o***o.",".o***o.",".o***o.","o*****o","ooooooo"],
+    bishop:["...o...","..o*o..",".o***o.",".o*o*o.",".o***o.",".o***o.","..o*o..","o*****o","ooooooo"],
+    queen:["o.o.o.o.o",".ooooooo.","..o***o..",".o*****o.",".o*****o.",".o*****o.","o*******o","ooooooooo"],
+    king:["...o...","..ooo..","...o...",".o***o.","o*****o","o*****o","o*****o","o*****o","ooooooo"],
+    crown:["o.o.o.o.o","o*o*o*o*o","o*******o","o*******o","o*******o","ooooooooo"],
+    knight:KN
+  };
+  const pieceSeq=["pawn","knight","bishop","rook","queen","king","crown"];
+
+  function drawSprite(g,x,y,ps,map){ for(let r=0;r<g.length;r++){const row=g[r];
+    for(let c=0;c<row.length;c++){const ch=row[c]; if(ch==='.'||ch===' ')continue; const col=map[ch]; if(!col)continue;
+      ctx.fillStyle=col; ctx.fillRect(Math.round(x+c*ps),Math.round(y+r*ps),ps,ps);}}}
+
+  let W=0,H=0,dpr=1,bs=0,cs=0,bX=0,bY=0,trayY=0,trayH=0,capH=0;
+  function resize(){ dpr=Math.min(window.devicePixelRatio||1,2);
+    const rect=stage.getBoundingClientRect(); W=rect.width; H=rect.height;
+    cv.width=Math.round(W*dpr); cv.height=Math.round(H*dpr); ctx.setTransform(dpr,0,0,dpr,0,0); ctx.imageSmoothingEnabled=false;
+    capH=Math.max(34,Math.min(48,H*0.10)); trayH=Math.max(38,Math.min(56,H*0.12));
+    const area=H-capH-trayH-18;
+    cs=Math.floor(Math.min(W-16,area)/8); bs=cs*8; bX=Math.round((W-bs)/2); bY=Math.round(capH+8); trayY=bY+bs+8;
+  }
+  function cc(c,r){return [bX+c*cs+cs/2, bY+r*cs+cs/2];}
+  function easeIO(t){return t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;}
+
+  let chapter=0,captured=[0],phase="story",parts=[],capAlpha=0;
+  let T=0,prevTs=null,capStartT=0;
+  let seg=null,hopIdx=0,hopStartT=0; const HOP=210, DWELL=2200, HOLD_END=2600;
+
+  function setChapter(i){ chapter=i; capStartT=T; }
+  function beginMove(){ phase="move"; seg=SEG[chapter+1]; hopIdx=0; hopStartT=T; }
+  function burst(x,y,col){ for(let k=0;k<14;k++){const a=Math.random()*7,s=0.7+Math.random()*2; parts.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:1,col});} }
+  function reset(){ chapter=0; captured=[0]; phase="story"; parts=[]; setChapter(0); }
+
+  function plaque(text,cx,cy,col,alpha){
+    if(alpha<=0.01)return;
+    ctx.font='10px "Press Start 2P", monospace'; ctx.textAlign='center'; ctx.textBaseline='middle';
+    const w=ctx.measureText(text).width, pad=10, bw=Math.ceil(w+pad*2), bh=24;
+    ctx.globalAlpha=alpha;
+    ctx.fillStyle="#11142e"; ctx.fillRect(Math.round(cx-bw/2),Math.round(cy-bh/2),bw,bh);
+    ctx.fillStyle=col; ctx.fillRect(Math.round(cx-bw/2),Math.round(cy-bh/2),bw,2);
+    ctx.fillRect(Math.round(cx-bw/2),Math.round(cy+bh/2-2),bw,2);
+    ctx.fillRect(Math.round(cx-bw/2),Math.round(cy-bh/2),2,bh);
+    ctx.fillRect(Math.round(cx+bw/2-2),Math.round(cy-bh/2),2,bh);
+    ctx.fillStyle="#f4f0e4"; ctx.fillText(text,Math.round(cx),Math.round(cy+1));
+    ctx.globalAlpha=1;
+  }
+
+  function renderStatic(){
+    resize();
+    chapter=6; captured=[0,1,2,3,4,5,6]; T=0;
+    drawScene(0);
+    plaque(CAP[6], W/2, capH/2, acc[6], 1);
+  }
+
+  function drawScene(){
+    ctx.imageSmoothingEnabled=false;
+    ctx.fillStyle="#0b0d1c"; ctx.fillRect(0,0,W,H);
+    ctx.fillStyle="#2a1c10"; ctx.fillRect(bX-4,bY-4,bs+8,bs+8);
+    for(let r=0;r<8;r++)for(let c=0;c<8;c++){ ctx.fillStyle=((r+c)%2)?"#6f4a2a":"#e3c08a"; ctx.fillRect(bX+c*cs,bY+r*cs,cs,cs); }
+
+    for(const key in mcell){ const mi=mcell[key], xy=key.split(",").map(Number), p=cc(xy[0],xy[1]);
+      const reached=captured.indexOf(mi)>=0, cur=(mi===chapter), pulse=0.5+0.5*Math.sin(T*0.006+mi);
+      const x=bX+xy[0]*cs, y=bY+xy[1]*cs;
+      ctx.globalAlpha=reached?0.30:(0.14+0.12*pulse); ctx.fillStyle=acc[mi]; ctx.fillRect(x,y,cs,cs); ctx.globalAlpha=1;
+      const gs=Math.max(3,Math.floor(cs*0.16)), gx=Math.round(p[0]), gy=Math.round(p[1]);
+      ctx.fillStyle=acc[mi]; ctx.fillRect(gx-gs,gy,gs*2,gs); ctx.fillRect(gx,gy-gs,gs,gs*2);
+      if(cur){ ctx.fillStyle="#ffffff"; ctx.fillRect(gx-1,gy-1,2,2); }
+    }
+
+    ctx.strokeStyle="rgba(255,240,210,0.26)"; ctx.lineWidth=2; ctx.setLineDash([3,4]); ctx.beginPath();
+    for(let i=0;i<=chapter;i++){const p=cc(M[i][0],M[i][1]); i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]);}
+    ctx.stroke(); ctx.setLineDash([]);
+
+    ctx.fillStyle="#0c0f1f"; ctx.fillRect(0,trayY-4,W,trayH+8);
+    ctx.fillStyle="rgba(244,234,210,0.25)"; ctx.fillRect(bX,trayY-4,bs,1);
+    const tps=Math.max(2,Math.floor((trayH-12)/9)), slotW=bs/7;
+    for(let i=0;i<7;i++){ const sx=bX+i*slotW+slotW/2, has=captured.indexOf(i)>=0, g=SP[pieceSeq[i]];
+      if(has){ const w=g[0].length*tps, h=g.length*tps; drawSprite(g,Math.round(sx-w/2),Math.round(trayY+(trayH-h)/2-2),tps,{"*":acc[i],"o":"#1a1626"}); }
+      else { ctx.fillStyle="rgba(255,255,255,0.10)"; ctx.fillRect(Math.round(sx-2),Math.round(trayY+trayH/2-2),4,4); } }
+
+    ctx.globalAlpha=0.10; ctx.fillStyle="#000"; for(let y=0;y<H;y+=3)ctx.fillRect(0,y,W,1); ctx.globalAlpha=1;
+  }
+
+  function frame(ts){
+    if(prevTs===null)prevTs=ts; const dt=Math.min(60,ts-prevTs); prevTs=ts; T+=dt;
+
+    let kp, capTarget=1;
+    if(phase==="story"){
+      const t=T-capStartT;
+      if(t>DWELL && chapter<6) beginMove();
+      else if(t>HOLD_END && chapter>=6) reset();
+      const b=cc(M[chapter][0],M[chapter][1]); kp=[b[0],b[1]-Math.abs(Math.sin(T*0.004))*2];
+      capTarget=1;
+    } else {
+      capTarget=0;
+      const a=cc(seg[hopIdx][0],seg[hopIdx][1]), b=cc(seg[hopIdx+1][0],seg[hopIdx+1][1]);
+      let t=(T-hopStartT)/HOP; if(t>1)t=1; const te=easeIO(t);
+      kp=[a[0]+(b[0]-a[0])*te, a[1]+(b[1]-a[1])*te - Math.sin(Math.PI*t)*cs*0.7];
+      if(t>=1){ hopIdx++; if(hopIdx>=seg.length-1){ const nc=chapter+1; captured.push(nc);
+          const cpos=cc(M[nc][0],M[nc][1]); burst(cpos[0],cpos[1],acc[nc]); phase="story"; setChapter(nc);
+        } else hopStartT=T; }
+    }
+    capAlpha += (capTarget-capAlpha)*0.12;
+
+    drawScene();
+
+    for(let i=parts.length-1;i>=0;i--){const p=parts[i]; p.x+=p.vx;p.y+=p.vy;p.vy+=0.05;p.life-=0.025;
+      if(p.life<=0){parts.splice(i,1);continue;} ctx.globalAlpha=p.life; ctx.fillStyle=p.col; ctx.fillRect(Math.round(p.x),Math.round(p.y),3,3); ctx.globalAlpha=1;}
+
+    const ps=Math.max(2,Math.floor(cs*0.74/12)); const sw=12*ps, sh=13*ps;
+    const ox=Math.round(kp[0]-sw/2), oy=Math.round(kp[1]-sh/2);
+    const ring=0.5+0.5*Math.sin(T*0.006); ctx.globalAlpha=0.35+0.4*ring; ctx.fillStyle=acc[chapter];
+    ctx.fillRect(ox-ps,oy-ps,sw+2*ps,ps); ctx.fillRect(ox-ps,oy+sh,sw+2*ps,ps);
+    ctx.fillRect(ox-ps,oy,ps,sh); ctx.fillRect(ox+sw,oy,ps,sh); ctx.globalAlpha=1;
+    drawSprite(KN,ox,oy,ps,{o:"#241c12",b:"#f6f1e2",m:"#cdbfa0"});
+
+    plaque(CAP[chapter], W/2, capH/2, acc[chapter], capAlpha);
+
+    requestAnimationFrame(frame);
+  }
+
+  stage.addEventListener('click', ()=>{ if(!reduce) reset(); });
+  window.addEventListener('resize', ()=>{ resize(); if(reduce) renderStatic(); });
+
+  function boot(){ resize(); if(reduce){ renderStatic(); return; } requestAnimationFrame(frame); }
+  if(document.fonts && document.fonts.ready){ document.fonts.ready.then(()=>{ resize(); }); }
+  boot();
+})();
+</script>
+</body>
+</html>
